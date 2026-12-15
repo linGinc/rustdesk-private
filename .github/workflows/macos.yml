@@ -73,8 +73,8 @@ jobs:
       - name: Install dependencies
         run: |
           brew install cmake ninja pkg-config openssl@3 vpx opus aom || true
-          mkdir -p /usr/local/lib/pkgconfig
-          cat > /usr/local/lib/pkgconfig/libyuv.pc <<'PC'
+          sudo mkdir -p /usr/local/lib/pkgconfig
+          sudo cat > /usr/local/lib/pkgconfig/libyuv.pc <<'PC'
           prefix=/usr
           libdir=${prefix}/lib
           includedir=${prefix}/include

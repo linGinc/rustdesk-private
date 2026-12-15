@@ -74,8 +74,8 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y clang cmake ninja-build libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev libvpx-dev libopus-dev libaom-dev libssl-dev libdrm-dev pkg-config qemu-user-static
-          mkdir -p /usr/local/lib/pkgconfig
-          cat > /usr/local/lib/pkgconfig/libyuv.pc <<'PC'
+          sudo mkdir -p /usr/local/lib/pkgconfig
+          sudo cat > /usr/local/lib/pkgconfig/libyuv.pc <<'PC'
           prefix=/usr
           libdir=${prefix}/lib/aarch64-linux-gnu
           includedir=${prefix}/include
