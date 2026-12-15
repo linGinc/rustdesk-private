@@ -100,8 +100,10 @@ jobs:
           FLUTTER_STORAGE_BASE_URL: https://storage.flutter-io.cn
         run: |
           # 生成 FRB 桥接代码（--skip-cargo 模式下 build.py 不会自动生成）
-          ~/.cargo/bin/flutter_rust_bridge_codegen --rust-input ./src/flutter_ffi.rs --dart-output ./flutter/lib/generated_bridge.dart
-          sed -i 's/ffi.NativeFunction<ffi.Bool Function(DartPort/ffi.NativeFunction<ffi.Uint8 Function(DartPort/g' flutter/lib/generated_bridge.dart
+          pushd flutter
+          ~/.cargo/bin/flutter_rust_bridge_codegen --rust-input ../src/flutter_ffi.rs --dart-output ./lib/generated_bridge.dart
+          sed -i 's/ffi.NativeFunction<ffi.Bool Function(DartPort/ffi.NativeFunction<ffi.Uint8 Function(DartPort/g' lib/generated_bridge.dart
+          popd
           python3 build.py --flutter --skip-cargo
       - name: Upload artifacts
         uses: actions/upload-artifact@v4
