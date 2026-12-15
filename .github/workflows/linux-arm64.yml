@@ -79,13 +79,13 @@ jobs:
           sudo tee /usr/local/lib/pkgconfig/libyuv.pc > /dev/null <<'PC'
           prefix=/usr
           libdir=${prefix}/lib/aarch64-linux-gnu
-          includedir=${prefix}/include/libyuv
+          includedir=${prefix}/include
 
           Name: libyuv
           Description: Libyuv provides fast primitives that enable flexible and lossless optimization
           Version: 0.0.1904
           Libs: -L${libdir} -lyuv
-          Cflags: -I${includedir}/libyuv
+          Cflags: -I${includedir}
           PC
           export PKG_CONFIG_PATH=/usr/local/lib/pkgconfig:$PKG_CONFIG_PATH
       - name: Setup Flutter 3.24.5
@@ -100,6 +100,7 @@ jobs:
           PUB_HOSTED_URL: https://pub.flutter-io.cn
           FLUTTER_STORAGE_BASE_URL: https://storage.flutter-io.cn
           GH_TOKEN: ${{ github.token }}
+          PKG_CONFIG_PATH: /usr/local/lib/pkgconfig
         run: |
           # 从私有仓库下载预生成的 FRB 桥接代码（跳过 CI 中不可运行的 flutter_rust_bridge_codegen）
           curl -sSL -H "Authorization: token $GH_TOKEN" \
