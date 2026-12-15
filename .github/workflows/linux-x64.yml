@@ -99,7 +99,22 @@ jobs:
           PUB_HOSTED_URL: https://pub.flutter-io.cn
           FLUTTER_STORAGE_BASE_URL: https://storage.flutter-io.cn
         run: |
-          python3 build.py --flutter
+          # 生成 FRB 桥接代码（--skip-cargo 模式下 build.py 不会自动生成）
+          # 在 flutter/ 下建一个最小 Cargo.toml，避免 codegen 向上扫描到仓库根 workspace（libs/scrap 不存在会导致失败）
+          cat > flutter/Cargo.toml <<'CT'
+          [package]
+          name = "rustdesk-frb-dummy"
+          version = "0.1.0"
+          edition = "2021"
+
+          [dependencies]
+          CT
+          pushd flutter
+          ~/.cargo/bin/flutter_rust_bridge_codegen --rust-input ../src/flutter_ffi.rs --dart-output ./lib/generated_bridge.dart
+          sed -i 's/ffi.NativeFunction<ffi.Bool Function(DartPort/ffi.NativeFunction<ffi.Uint8 Function(DartPort/g' lib/generated_bridge.dart
+          popd
+          rm flutter/Cargo.toml
+          python3 build.py --flutter --skip-cargo
       - name: Upload artifacts
         uses: actions/upload-artifact@v4
         with:
