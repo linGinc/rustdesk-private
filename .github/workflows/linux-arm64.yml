@@ -30,7 +30,42 @@ jobs:
           git fetch local main
           git checkout -b build-${{ github.run_id }} local/main
           git merge --strategy=recursive -X theirs upstream/master --no-edit || true
-      - name: Apply custom server config patch
+      - name: Apply custom server config patch to build.py
+        run: |
+          cat > /tmp/build.py.patch <<'PATCH'
+          diff --git a/build.py b/build.py
+          index 9613234..47ed7c0 100755
+          --- a/build.py
+          +++ b/build.py
+          @@ -333,6 +333,12 @@ def get_features(args):
+                   # screen went dark, which is the unattended case DRM capture is for. It is also switchable
+                   # at runtime; see OPTION_ENABLE_DRM_DISPLAY_WAKE.
+                   features.append('drm-wake')
+          +    if not (windows or osx):
+          +        # Resolve libvpx/aom/libyuv/opus through the system pkg-config instead of a vcpkg tree.
+          +        # Without this, libs/scrap/build.rs find_package() falls through VCPKG_ROOT to
+          +        # link_homebrew_m1(), which panics on Linux ("Couldn't find VCPKG_ROOT, also can't
+          +        # fallback to homebrew because it's only for macos aarch64").
+          +        features.append('linux-pkg-config')
+           if osx:
+                   if args.screencapturekit:
+                           features.append('screencapturekit')
+          @@ -686,6 +692,15 @@ def build_flutter_deb(version, features):
+                   'cp ../res/rustdesk-link.desktop tmpdeb/usr/share/applications/rustdesk-link.desktop')
+                   system2(
+                   "echo \"#!/bin/sh\" >> tmpdeb/usr/share/rustdesk/files/polkit && chmod a+x tmpdeb/usr/share/rustdesk/files/polkit")
+          +    # --- 注入预置自建服务器配置（与 deb/rpm 一致）---
+          +    mkdir -p tmpdeb/etc/rustdesk
+          +    mkdir -p tmpdeb/etc/skel/.config/rustdesk
+          +    printf '# RustDesk 预置配置：自建服务器（rendezvous + relay）\n# 由安装包自动写入，用户无需手动填写\nrendezvous_server = '\''rd.hellobeam.cn:21116'\''\n\n[options]\ncustom-rendezvous-server = '\''rd.hellobeam.cn:21116'\''\nrelay-server = '\''rd.hellobeam.cn:21117'\''\nkey = '\''yxIvLXc7YBvYc+kA+cW81p7PflQ+VdzmtCrylhz0wpY='\''\n' > tmpdeb/etc/rustdesk/RustDesk2.toml
+          +    cp tmpdeb/etc/rustdesk/RustDesk2.toml tmpdeb/etc/skel/.config/rustdesk/RustDesk2.toml
+          +    chmod 644 tmpdeb/etc/rustdesk/RustDesk2.toml tmpdeb/etc/skel/.config/rustdesk/RustDesk2.toml
+             if not (windows or osx):
+                     # Resolve libvpx/aom/libyuv/opus through the system pkg-config instead of a vcpkg tree.
+                     # Without this, libs/scrap/build.rs find_package() falls through VCPKG_ROOT to
+          PATCH
+          patch -p1 < /tmp/build.py.patch || true
+      - name: Apply custom server config to resources
         run: |
           cat > resources/RustDesk2.toml <<'EOF'
           # RustDesk 预置配置：自建服务器（rendezvous + relay）
@@ -68,14 +103,10 @@ jobs:
       - name: Build deb (arm64)
         run: |
           python3 build.py --flutter --skip-cargo --target aarch64
-      - name: Build rpm (arm64)
-        run: |
-          python3 build.py --flutter --skip-cargo --package rpm --target aarch64
       - name: Upload artifacts
         uses: actions/upload-artifact@v4
         with:
           name: linux-arm64-packages
           path: |
-            rustdesk-*.deb
-            rpmbuild/RPMS/aarch64/rustdesk-*.rpm
+            rustdesk.deb
           retention-days: 30
