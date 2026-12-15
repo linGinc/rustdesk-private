@@ -48,6 +48,8 @@ jobs:
         with:
           persist-credentials: false
           submodules: recursive
+          repository: rustdesk/rustdesk
+          ref: master
 
       - name: Install prerequisites
         run: |

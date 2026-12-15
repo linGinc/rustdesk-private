@@ -1,0 +1,104 @@
+name: Private Build (auto)
+
+on:
+  schedule:
+    # 每天 UTC 18:00（北京时间 02:00）检查上游版本
+    - cron: "0 18 * * *"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "指定要构建的版本（留空=自动取上游 Cargo.toml 版本）"
+        type: string
+        required: false
+        default: ""
+      force:
+        description: "强制重新构建（即使该版本已存在产物）"
+        type: boolean
+        required: false
+        default: false
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  resolve:
+    runs-on: ubuntu-22.04
+    outputs:
+      version: ${{ steps.resolve.outputs.version }}
+      should_build: ${{ steps.resolve.outputs.should_build }}
+    steps:
+      - name: Resolve upstream version
+        id: resolve
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          INPUT_VERSION: ${{ inputs.version }}
+          INPUT_FORCE: ${{ inputs.force }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          if [[ -n "${INPUT_VERSION}" ]]; then
+            version="${INPUT_VERSION}"
+          else
+            version="$(curl -fsSL https://raw.githubusercontent.com/rustdesk/rustdesk/master/Cargo.toml \
+              | sed -n 's/^version = "\([^"]*\)".*/\1/p' | head -1)"
+          fi
+
+          if [[ -z "${version}" ]]; then
+            echo "::error::cannot resolve upstream rustdesk version"
+            exit 1
+          fi
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+          echo "upstream version: ${version}"
+
+          if [[ "${INPUT_FORCE}" == "true" ]]; then
+            echo "should_build=true" >> "$GITHUB_OUTPUT"
+            echo "force=true, building anyway"
+            exit 0
+          fi
+
+          python3 - "$version" "${REPO}" "${GH_TOKEN}" >> "$GITHUB_OUTPUT" <<'PYEOF'
+          import json, sys, urllib.request
+
+          version, repo, token = sys.argv[1], sys.argv[2], sys.argv[3]
+          needed = [
+              f"rustdesk-{version}-x86_64.deb",
+              f"rustdesk-{version}-aarch64.deb",
+              f"rustdesk-{version}-x86_64.rpm",
+              f"rustdesk-{version}-aarch64.rpm",
+              f"rustdesk-{version}-windows-x86_64",
+              f"rustdesk-unsigned-macos-x86_64",
+              f"rustdesk-unsigned-macos-aarch64",
+          ]
+          have = set()
+          url = f"https://api.github.com/repos/{repo}/actions/artifacts?per_page=100"
+          while url:
+              req = urllib.request.Request(url, headers={
+                  "Authorization": f"token {token}",
+                  "Accept": "application/vnd.github+json",
+                  "User-Agent": "private-build",
+              })
+              with urllib.request.urlopen(req, timeout=60) as r:
+                  data = json.load(r)
+              for a in data.get("artifacts", []):
+                  if not a.get("expired"):
+                      have.add(a["name"])
+              url = r.headers.get("Link", "")
+              url = url.split("<")[1].split(">")[0] if "rel=" in url and "next" in url else ""
+          missing = [n for n in needed if n not in have]
+          build = "true" if missing else "false"
+          print(f"should_build={build}")
+          print(f"missing artifacts: {missing or 'none'}", file=sys.stderr)
+          PYEOF
+
+  build:
+    needs: resolve
+    if: needs.resolve.outputs.should_build == 'true'
+    uses: ./.github/workflows/build-private.yml
+    secrets: inherit
+    with:
+      upload-artifact: true
+      upload-tag: "private"
+      publish-update-metadata: false
+      version: ${{ needs.resolve.outputs.version }}
