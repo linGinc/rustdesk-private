@@ -85,7 +85,7 @@ jobs:
           Description: Libyuv provides fast primitives that enable flexible and lossless optimization
           Version: 0.0.1904
           Libs: -L/usr/lib/x86_64-linux-gnu -lyuv
-          Cflags: -I/usr/include
+          Cflags: -I/usr/include -I/usr/include/libyuv
           PC
           export PKG_CONFIG_PATH=/usr/local/lib/pkgconfig:$PKG_CONFIG_PATH
       - name: Setup Flutter 3.24.5
