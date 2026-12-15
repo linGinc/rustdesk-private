@@ -72,8 +72,8 @@ jobs:
           EOF
       - name: Install system dependencies (arm64)
         run: |
-          apt-get update
-          apt-get install -y clang cmake ninja-build libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev libvpx-dev libopus-dev libaom-dev libssl-dev libdrm-dev pkg-config qemu-user-static
+          sudo apt-get update
+          sudo apt-get install -y clang cmake ninja-build libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev libvpx-dev libopus-dev libaom-dev libssl-dev libdrm-dev pkg-config qemu-user-static
           mkdir -p /usr/local/lib/pkgconfig
           cat > /usr/local/lib/pkgconfig/libyuv.pc <<'PC'
           prefix=/usr
