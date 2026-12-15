@@ -101,6 +101,7 @@ jobs:
           FLUTTER_STORAGE_BASE_URL: https://storage.flutter-io.cn
           GH_TOKEN: ${{ github.token }}
           PKG_CONFIG_PATH: /usr/local/lib/pkgconfig
+          CPATH: "/usr/include"
         run: |
           # 从私有仓库下载预生成的 FRB 桥接代码（跳过 CI 中不可运行的 flutter_rust_bridge_codegen）
           curl -sSL -H "Authorization: token $GH_TOKEN" \
