@@ -59,7 +59,8 @@ jobs:
           patch -p1 < /tmp/build.py.patch || true
       - name: Apply custom server config to resources
         run: |
-          cat > resources/RustDesk2.toml <<'EOF'
+          mkdir -p resources
+cat > resources/RustDesk2.toml <<'EOF'
           # RustDesk 预置配置：自建服务器（rendezvous + relay）
           # 由安装包自动写入，用户无需手动填写
           rendezvous_server = rd.hellobeam.cn:21116
