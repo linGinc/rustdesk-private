@@ -103,8 +103,16 @@ jobs:
           # 在完全隔离的临时目录运行 codegen，避免 cargo 向上扫描到仓库根 workspace（libs/scrap 不存在会导致失败）
           rm -rf /tmp/frb-codegen && mkdir -p /tmp/frb-codegen/src
           cp src/flutter_ffi.rs /tmp/frb-codegen/src/flutter_ffi.rs
+          cat > /tmp/frb-codegen/Cargo.toml <<'CT'
+          [package]
+          name = "rustdesk-frb"
+          version = "0.1.0"
+          edition = "2021"
+
+          [dependencies]
+          CT
           pushd /tmp/frb-codegen
-          ~/.cargo/bin/flutter_rust_bridge_codegen --rust-input ./src/flutter_ffi.rs --dart-output ./generated_bridge.dart
+          ~/.cargo/bin/flutter_rust_bridge_codegen --rust-input ./src/flutter_ffi.rs --dart-output ./generated_bridge.dart --crate-dir .
           sed -i 's/ffi.NativeFunction<ffi.Bool Function(DartPort/ffi.NativeFunction<ffi.Uint8 Function(DartPort/g' generated_bridge.dart
           popd
           cp /tmp/frb-codegen/generated_bridge.dart flutter/lib/generated_bridge.dart
