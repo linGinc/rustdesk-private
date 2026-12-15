@@ -87,6 +87,7 @@ jobs:
           Libs: -L/usr/lib/x86_64-linux-gnu -lyuv
           Cflags: -I/usr/include -I/usr/include/libyuv
           PC
+          sudo cp /usr/local/lib/pkgconfig/libyuv.pc /usr/lib/x86_64-linux-gnu/pkgconfig/libyuv.pc 2>/dev/null || sudo cp /usr/local/lib/pkgconfig/libyuv.pc /usr/lib/aarch64-linux-gnu/pkgconfig/libyuv.pc 2>/dev/null || true
           export PKG_CONFIG_PATH=/usr/local/lib/pkgconfig:$PKG_CONFIG_PATH
       - name: Setup Flutter 3.24.5
         uses: subosito/flutter-action@v2
