@@ -112,7 +112,7 @@ jobs:
           [dependencies]
           CT
           pushd /tmp/frb-codegen
-          ~/.cargo/bin/flutter_rust_bridge_codegen --rust-input ./src/flutter_ffi.rs --dart-output ./generated_bridge.dart --crate-dir .
+          ~/.cargo/bin/flutter_rust_bridge_codegen --rust-input ./src/flutter_ffi.rs --dart-output ./generated_bridge.dart --rust-crate-dir .
           sed -i 's/ffi.NativeFunction<ffi.Bool Function(DartPort/ffi.NativeFunction<ffi.Uint8 Function(DartPort/g' generated_bridge.dart
           popd
           cp /tmp/frb-codegen/generated_bridge.dart flutter/lib/generated_bridge.dart
