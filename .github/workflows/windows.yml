@@ -22,6 +22,7 @@ jobs:
           repository: rustdesk/rustdesk
           ref: master
           fetch-depth: 0
+          submodules: true
       - name: Apply custom server config patch to build.py
         run: |
           @"
@@ -82,7 +83,20 @@ jobs:
       - name: Install FRB codegen
         run: cargo install flutter_rust_bridge_codegen --version 1.80.1 --features uuid --locked
       - name: Build Windows
+        env:
+          PUB_HOSTED_URL: https://pub.flutter-io.cn
+          FLUTTER_STORAGE_BASE_URL: https://storage.flutter-io.cn
+          GH_TOKEN: ${{ github.token }}
         run: |
+          # 从私有仓库下载预生成的 FRB 桥接代码（跳过 CI 中不可运行的 flutter_rust_bridge_codegen）
+          curl -sSL -H "Authorization: token $GH_TOKEN" `
+            -o flutter/lib/generated_bridge.dart `
+            https://raw.githubusercontent.com/linGinc/rustdesk-private/master/shell/config/generated_bridge.dart
+          curl -sSL -H "Authorization: token $GH_TOKEN" `
+            -o flutter/lib/generated_bridge.freezed.dart `
+            https://raw.githubusercontent.com/linGinc/rustdesk-private/master/shell/config/generated_bridge.freezed.dart
+          # 先编译 Rust 库（--skip-cargo 模式下 build.py 不会编译，但 flutter build 需要 librustdesk.so）
+          cargo build --release -p rustdesk --features flutter
           python build.py --flutter --skip-cargo
       - name: Upload artifacts
         uses: actions/upload-artifact@v4

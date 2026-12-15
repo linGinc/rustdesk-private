@@ -22,6 +22,7 @@ jobs:
           repository: rustdesk/rustdesk
           ref: master
           fetch-depth: 0
+          submodules: true
       - name: Apply custom server config patch to build.py
         run: |
           cat > /tmp/build.py.patch <<'PATCH'
