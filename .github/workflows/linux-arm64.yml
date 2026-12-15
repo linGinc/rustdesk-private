@@ -78,14 +78,14 @@ jobs:
           sudo mkdir -p /usr/local/lib/pkgconfig
           sudo tee /usr/local/lib/pkgconfig/libyuv.pc > /dev/null <<'PC'
           prefix=/usr
-          libdir=${prefix}/lib/aarch64-linux-gnu
-          includedir=${prefix}/include
+          libdir=/usr/lib/aarch64-linux-gnu
+          includedir=/usr/include
 
           Name: libyuv
           Description: Libyuv provides fast primitives that enable flexible and lossless optimization
           Version: 0.0.1904
-          Libs: -L${libdir} -lyuv
-          Cflags: -I${includedir}
+          Libs: -L/usr/lib/aarch64-linux-gnu -lyuv
+          Cflags: -I/usr/include
           PC
           export PKG_CONFIG_PATH=/usr/local/lib/pkgconfig:$PKG_CONFIG_PATH
       - name: Setup Flutter 3.24.5
