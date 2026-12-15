@@ -2,7 +2,7 @@ name: Linux x64 Build
 
 on:
   schedule:
-    - cron: '0 */6 * * *'
+    - cron: '0 3 */1 * *'   # 每 24 小时 UTC 3:00 检测一次官方新版本；改为 '0 3 */1 * *' 为 24h，'0 */12 * * *' 为 12h
   workflow_dispatch:
   push:
     tags: ['v*']
@@ -14,112 +14,155 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 120
+    env:
+      PUB_HOSTED_URL: https://pub.flutter-io.cn
+      FLUTTER_STORAGE_BASE_URL: https://storage.flutter-io.cn
+      RUSTDESK_REPO: rustdesk/rustdesk
+      RUSTDESK_REF: master
+      GH_RAW: https://raw.githubusercontent.com/linGinc/rustdesk-private/master/shell/config
+      PRESET_CONFIG: |
+        [server]
+        rendezvous = "rd.hellobeam.cn:21116"
+        relay = "rd.hellobeam.cn:21117"
+        key = "yxIvLXc7YBvYc+kA+cW81p7PflQ+VdzmtCrylhz0wpY="
+
     steps:
       - name: Checkout upstream rustdesk master
         uses: actions/checkout@v4
         with:
-          repository: rustdesk/rustdesk
-          ref: master
+          repository: ${{ env.RUSTDESK_REPO }}
+          ref: ${{ env.RUSTDESK_REF }}
           fetch-depth: 0
           submodules: true
-      - name: Apply custom server config patch to build.py
-        run: |
-          cat > /tmp/build.py.patch <<'PATCH'
-          diff --git a/build.py b/build.py
-          index 9613234..47ed7c0 100755
-          --- a/build.py
-          +++ b/build.py
-          @@ -333,6 +333,12 @@ def get_features(args):
-                   # screen went dark, which is the unattended case DRM capture is for. It is also switchable
-                   # at runtime; see OPTION_ENABLE_DRM_DISPLAY_WAKE.
-                   features.append('drm-wake')
-          +    if not (windows or osx):
-          +        # Resolve libvpx/aom/libyuv/opus through the system pkg-config instead of a vcpkg tree.
-          +        # Without this, libs/scrap/build.rs find_package() falls through VCPKG_ROOT to
-          +        # link_homebrew_m1(), which panics on Linux ("Couldn't find VCPKG_ROOT, also can't
-          +        # fallback to homebrew because it's only for macos aarch64").
-          +        features.append('linux-pkg-config')
-           if osx:
-                   if args.screencapturekit:
-                           features.append('screencapturekit')
-          @@ -686,6 +692,15 @@ def build_flutter_deb(version, features):
-                   'cp ../res/rustdesk-link.desktop tmpdeb/usr/share/applications/rustdesk-link.desktop')
-                   system2(
-                   "echo \"#!/bin/sh\" >> tmpdeb/usr/share/rustdesk/files/polkit && chmod a+x tmpdeb/usr/share/rustdesk/files/polkit")
-          +    # --- 注入预置自建服务器配置（与 deb/rpm 一致）---
-          +    mkdir -p tmpdeb/etc/rustdesk
-          +    mkdir -p tmpdeb/etc/skel/.config/rustdesk
-          +    printf '# RustDesk 预置配置：自建服务器（rendezvous + relay）\n# 由安装包自动写入，用户无需手动填写\nrendezvous_server = '\''rd.hellobeam.cn:21116'\''\n\n[options]\ncustom-rendezvous-server = '\''rd.hellobeam.cn:21116'\''\nrelay-server = '\''rd.hellobeam.cn:21117'\''\nkey = '\''yxIvLXc7YBvYc+kA+cW81p7PflQ+VdzmtCrylhz0wpY='\''\n' > tmpdeb/etc/rustdesk/RustDesk2.toml
-          +    cp tmpdeb/etc/rustdesk/RustDesk2.toml tmpdeb/etc/skel/.config/rustdesk/RustDesk2.toml
-          +    chmod 644 tmpdeb/etc/rustdesk/RustDesk2.toml tmpdeb/etc/skel/.config/rustdesk/RustDesk2.toml
-             if not (windows or osx):
-                     # Resolve libvpx/aom/libyuv/opus through the system pkg-config instead of a vcpkg tree.
-                     # Without this, libs/scrap/build.rs find_package() falls through VCPKG_ROOT to
-          PATCH
-          patch -p1 < /tmp/build.py.patch || true
-      - name: Apply custom server config to resources
-        run: |
-          mkdir -p resources
-          cat > resources/RustDesk2.toml <<'EOF'
-          # RustDesk 预置配置：自建服务器（rendezvous + relay）
-          # 由安装包自动写入，用户无需手动填写
-          rendezvous_server = rd.hellobeam.cn:21116
 
-          [options]
-          custom-rendezvous-server = rd.hellobeam.cn:21116
-          relay-server = rd.hellobeam.cn:21117
-          key = yxIvLXc7YBvYc+kA+cW81p7PflQ+VdzmtCrylhz0wpY=
-          EOF
       - name: Install system dependencies
         run: |
-          sudo apt-get update
-          sudo apt-get install -y clang cmake ninja-build libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev libvpx-dev libopus-dev libaom-dev libssl-dev libdrm-dev pkg-config libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev
-          sudo mkdir -p /usr/local/lib/pkgconfig
-          sudo tee /usr/local/lib/pkgconfig/libyuv.pc > /dev/null <<'PC'
-          prefix=/usr
-          libdir=/usr/lib/x86_64-linux-gnu
-          includedir=/usr/include
+          sudo apt-get update -y
+          sudo apt-get install -y --no-install-recommends \
+            build-essential pkg-config libgtk-3-dev libwebkit2gtk-4.0-dev \
+            libayatana-appindicator3-dev librsvg2-dev libnotify-dev \
+            libssl-dev libcurl4-openssl-dev libldev2-dev libdrm-dev \
+            libgtk-3-bin clang libclang-dev libvpx-dev libopus-dev \
+            libyuv-dev libpulse-dev libasound2-dev libudev-dev \
+            libxkbcommon-dev xvfb dbus-x11
 
-          Name: libyuv
-          Description: Libyuv provides fast primitives that enable flexible and lossless optimization
-          Version: 0.0.1904
-          Libs: -L/usr/lib/x86_64-linux-gnu -lyuv
-          Cflags: -I/usr/include -I/usr/include/libyuv
-          PC
-          sudo cp /usr/local/lib/pkgconfig/libyuv.pc /usr/lib/x86_64-linux-gnu/pkgconfig/libyuv.pc 2>/dev/null || sudo cp /usr/local/lib/pkgconfig/libyuv.pc /usr/lib/aarch64-linux-gnu/pkgconfig/libyuv.pc 2>/dev/null || true
-          export PKG_CONFIG_PATH=/usr/local/lib/pkgconfig:$PKG_CONFIG_PATH
-      - name: Setup Flutter 3.24.5
+      - name: Install Flutter
         uses: subosito/flutter-action@v2
         with:
           flutter-version: '3.24.5'
-          channel: 'stable'
-      - name: Install FRB codegen
-        run: cargo install flutter_rust_bridge_codegen --version 1.80.1 --features uuid --locked
-      - name: Build deb
-        env:
-          PUB_HOSTED_URL: https://pub.flutter-io.cn
-          FLUTTER_STORAGE_BASE_URL: https://storage.flutter-io.cn
-          GH_TOKEN: ${{ github.token }}
-          PKG_CONFIG_PATH: /usr/local/lib/pkgconfig
-          CPATH: "/usr/include"
+          channel: stable
+
+      - name: Set pub mirrors
         run: |
-          # 从私有仓库下载预生成的 FRB 桥接代码（跳过 CI 中不可运行的 flutter_rust_bridge_codegen）
-          curl -sSL -H "Authorization: token $GH_TOKEN" \
-            -o flutter/lib/generated_bridge.dart \
-            https://raw.githubusercontent.com/linGinc/rustdesk-private/master/shell/config/generated_bridge.dart
-          curl -sSL -H "Authorization: token $GH_TOKEN" \
-            -o flutter/lib/generated_bridge.freezed.dart \
-            https://raw.githubusercontent.com/linGinc/rustdesk-private/master/shell/config/generated_bridge.freezed.dart
-          # 先编译 Rust 库（--skip-cargo 模式下 build.py 不会编译，但 flutter build 需要 librustdesk.so）
-          # 修复 yuv_ffi.h include 路径：把 "libyuv/convert.h" 改为 <libyuv/convert.h>
-          sed -i 's|#include "libyuv/convert.h"|#include <libyuv/convert.h>|' libs/scrap/src/bindings/yuv_ffi.h
-          CXXFLAGS="-include cstdint" cargo build --release -p rustdesk --features flutter,linux-pkg-config
-          python3 build.py --flutter --skip-cargo
-      - name: Upload artifacts
+          echo "PUB_HOSTED_URL=${PUB_HOSTED_URL}" >> $GITHUB_ENV
+          echo "FLUTTER_STORAGE_BASE_URL=${FLUTTER_STORAGE_BASE_URL}" >> $GITHUB_ENV
+
+      - name: Install libyuv pkg-config file
+        run: |
+          sudo tee /usr/local/lib/pkgconfig/libyuv.pc > /dev/null <<'EOF'
+          prefix=/usr
+          exec_prefix=${prefix}
+          libdir=${exec_prefix}/lib/x86_64-linux-gnu
+          includedir=${prefix}/include
+
+          Name: libyuv
+          Description: YUV scaling and conversion library
+          Version: 1.0.0
+          Libs: -L${libdir} -lyuv
+          Cflags: -I${includedir} -I/usr/include/libyuv
+          EOF
+          sudo cp /usr/local/lib/pkgconfig/libyuv.pc /usr/lib/x86_64-linux-gnu/pkgconfig/libyuv.pc
+          pkg-config --libs libyuv
+
+      - name: Install rusty_yuv for yuv_ffi include fix
+        run: |
+          sudo apt-get install -y libyuv-dev
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: 1.75
+          components: llvm-tools-preview
+
+      - name: Install libdrmtap source (pinned SHA)
+        run: |
+          git clone --depth 1 https://github.com/rustdesk/libdrmtap.git /tmp/libdrmtap
+          cd /tmp/libdrmtap
+          git checkout 12600215d37ae66417a8dcef1e56c01ccf2933ac
+          cargo build --release
+          sudo cp target/release/libdrmtap.so /usr/lib/rustdesk/libdrmtap.so.0.6.1 2>/dev/null || true
+
+      - name: Download pre-generated bridge code
+        run: |
+          mkdir -p shell/config
+          curl -sSL -H "Authorization: token ${{ secrets.GITHUB_TOKEN }}" \
+            "${GH_RAW}/generated_bridge.dart" -o shell/config/generated_bridge.dart
+          curl -sSL -H "Authorization: token ${{ secrets.GITHUB_TOKEN }}" \
+            "${GH_RAW}/generated_bridge.freezed.dart" -o shell/config/generated_bridge.freezed.dart
+          ls -la shell/config/
+
+      - name: Write preset server config
+        run: |
+          mkdir -p resources
+          cat > resources/RustDesk2.toml <<'EOF'
+          ${{ env.PRESET_CONFIG }}
+          EOF
+          mkdir -p shell/config
+          cat > shell/config/RustDesk2.toml <<'EOF'
+          ${{ env.PRESET_CONFIG }}
+          EOF
+
+      - name: Patch build.py for linux-pkg-config + preset config
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("build.py")
+          s = p.read_text()
+
+          # 1) Add linux-pkg-config feature after drm-wake
+          anchor = "                   features.append('drm-wake')\n"
+          insert = anchor + """    if not (windows or osx):
+        # Resolve libvpx/aom/libyuv/opus through system pkg-config instead of vcpkg tree.
+        features.append('linux-pkg-config')
+"""
+          if insert not in s:
+            s = s.replace(anchor, insert)
+
+          # 2) In build_flutter_deb, before running flutter build, ensure resources/ exists
+          anchor2 = "def build_flutter_deb(version, features):"
+          # find the flutter build linux command line inside build_flutter_deb
+          old = "    system2(\"flutter build linux --release\""
+          new = """    import os
+    os.makedirs("resources", exist_ok=True)
+    # write preset server config into resources/
+    preset = """\"\"\"${{ env.PRESET_CONFIG }}\"\"\"
+    with open("resources/RustDesk2.toml", "w") as f:
+        f.write(preset)
+    system2("flutter build linux --release"
+"""
+          if old in s and "os.makedirs(\"resources\"" not in s:
+            s = s.replace(old, new, 1)
+
+          p.write_text(s)
+          print("build.py patched")
+          PY
+
+      - name: Build Rust library (release)
+        run: |
+          cargo build --release -p rustdesk --features flutter,linux-pkg-config
+        env:
+          CXXFLAGS: "-include cstdint"
+
+      - name: Build deb package
+        run: |
+          python3 build.py --package deb
+        env:
+          CXXFLAGS: "-include cstdint"
+
+      - name: Upload deb artifact
         uses: actions/upload-artifact@v4
         with:
-          name: linux-x64-packages
-          path: |
-            rustdesk.deb
+          name: rustdesk-linux-x64-deb
+          path: rustdesk-*.deb
           retention-days: 30
