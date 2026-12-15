@@ -107,6 +107,8 @@ jobs:
           curl -sSL -H "Authorization: token $GH_TOKEN" \
             -o flutter/lib/generated_bridge.freezed.dart \
             https://raw.githubusercontent.com/linGinc/rustdesk-private/master/shell/config/generated_bridge.freezed.dart
+          # 先编译 Rust 库（--skip-cargo 模式下 build.py 不会编译，但 flutter build 需要 librustdesk.so）
+          cargo build --release -p rustdesk --features flutter
           python3 build.py --flutter --skip-cargo
       - name: Upload artifacts
         uses: actions/upload-artifact@v4
