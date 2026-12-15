@@ -1,0 +1,78 @@
+name: macOS Universal Build
+
+on:
+  schedule:
+    - cron: '0 */6 * * *'
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+  actions: write
+
+jobs:
+  build:
+    runs-on: macos-latest  # M1/M2 runner，同时产出 arm64 + x64 universal
+    timeout-minutes: 120
+    steps:
+      - name: Checkout upstream rustdesk master
+        uses: actions/checkout@v4
+        with:
+          repository: rustdesk/rustdesk
+          ref: master
+          fetch-depth: 0
+      - name: Merge into this repo preserving our config
+        run: |
+          git config user.name "auto-build"
+          git config user.email "auto-build@local"
+          git remote add local https://github.com/${{ github.repository }}.git
+          git fetch local main
+          git checkout -b build-${{ github.run_id }} local/main
+          git merge --strategy=recursive -X theirs upstream/master --no-edit || true
+      - name: Apply custom server config patch
+        run: |
+          cat > resources/RustDesk2.toml <<'EOF'
+          # RustDesk 预置配置：自建服务器（rendezvous + relay）
+          # 由安装包自动写入，用户无需手动填写
+          rendezvous_server = rd.hellobeam.cn:21116
+
+          [options]
+          custom-rendezvous-server = rd.hellobeam.cn:21116
+          relay-server = rd.hellobeam.cn:21117
+          key = yxIvLXc7YBvYc+kA+cW81p7PflQ+VdzmtCrylhz0wpY=
+          EOF
+      - name: Install dependencies
+        run: |
+          brew install cmake ninja pkg-config openssl@3 vpx opus aom || true
+          mkdir -p /usr/local/lib/pkgconfig
+          cat > /usr/local/lib/pkgconfig/libyuv.pc <<'PC'
+          prefix=/usr
+          libdir=${prefix}/lib
+          includedir=${prefix}/include
+
+          Name: libyuv
+          Description: Libyuv provides fast primitives that enable flexible and lossless optimization
+          Version: 0.0.1904
+          Libs: -L${libdir} -lyuv
+          Cflags: -I${includedir}
+          PC
+          export PKG_CONFIG_PATH=/usr/local/lib/pkgconfig:$PKG_CONFIG_PATH
+      - name: Setup Flutter 3.24.5
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.24.5'
+          channel: 'stable'
+      - name: Install FRB codegen
+        run: cargo install flutter_rust_bridge_codegen --version 1.80.1 --features uuid --locked
+      - name: Build macOS (dmg/pkg, arm64+x64 universal)
+        run: |
+          python build.py --flutter --skip-cargo
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: macos-packages
+          path: |
+            rustdesk-*.dmg
+            rustdesk-*.pkg
+          retention-days: 30
