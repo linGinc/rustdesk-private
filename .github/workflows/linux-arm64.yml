@@ -79,7 +79,7 @@ jobs:
           sudo tee /usr/local/lib/pkgconfig/libyuv.pc > /dev/null <<'PC'
           prefix=/usr
           libdir=${prefix}/lib/aarch64-linux-gnu
-          includedir=${prefix}/include
+          includedir=${prefix}/include/libyuv
 
           Name: libyuv
           Description: Libyuv provides fast primitives that enable flexible and lossless optimization
