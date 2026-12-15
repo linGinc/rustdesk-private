@@ -1,4 +1,4 @@
-name: Linux RPM Build (x64 + ARM64)
+name: Linux RPM Build (x64)
 
 on:
   schedule:
@@ -15,15 +15,14 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 120
-    strategy:
-      matrix:
-        target: [x64, arm64]
     env:
       PUB_HOSTED_URL: https://pub.flutter-io.cn
       FLUTTER_STORAGE_BASE_URL: https://storage.flutter-io.cn
       RUSTDESK_REPO: rustdesk/rustdesk
       RUSTDESK_REF: master
       GH_RAW: https://raw.githubusercontent.com/linGinc/rustdesk-private/master/shell/config
+      RUST_TARGET: x86_64-unknown-linux-gnu
+      LIBDIR: x86_64-linux-gnu
       PRESET_CONFIG: |
         [server]
         rendezvous = "rd.hellobeam.cn:21116"
@@ -64,14 +63,6 @@ jobs:
 
       - name: Install libyuv pkg-config file
         run: |
-          if [ "${{ matrix.target }}" = "arm64" ]; then
-            LIBDIR=aarch64-linux-gnu
-            TARGET_TRIPLE=aarch64-unknown-linux-gnu
-            sudo apt-get install -y gcc-aarch64-linux-gnu g++-aarch64-linux-gnu
-          else
-            LIBDIR=x86_64-linux-gnu
-            TARGET_TRIPLE=x86_64-unknown-linux-gnu
-          fi
           sudo tee /usr/local/lib/pkgconfig/libyuv.pc > /dev/null <<EOF
           prefix=/usr
           exec_prefix=\${prefix}
@@ -86,8 +77,6 @@ jobs:
           EOF
           sudo cp /usr/local/lib/pkgconfig/libyuv.pc /usr/lib/${LIBDIR}/pkgconfig/libyuv.pc
           pkg-config --libs libyuv
-          echo "RUST_TARGET=${TARGET_TRIPLE}" >> $GITHUB_ENV
-          echo "LIBDIR=${LIBDIR}" >> $GITHUB_ENV
 
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
@@ -160,6 +149,6 @@ jobs:
       - name: Upload RPM artifact
         uses: actions/upload-artifact@v4
         with:
-          name: rustdesk-linux-${{ matrix.target }}-rpm
+          name: rustdesk-linux-x64-rpm
           path: rustdesk-*.rpm
           retention-days: 30
