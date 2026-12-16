@@ -183,19 +183,28 @@ jobs:
 
       - name: Inject private rendezvous server
         shell: bash
+        env:
+          RENDEZVOUS_HOST: ${{ secrets.RENDEZVOUS_HOST }}
+          RS_PUB_KEY: ${{ secrets.RS_PUB_KEY }}
         run: |
           set -euo pipefail
+          if [ -z "${RENDEZVOUS_HOST}" ] || [ -z "${RS_PUB_KEY}" ]; then
+            echo "::error::missing repo secrets RENDEZVOUS_HOST / RS_PUB_KEY"
+            exit 1
+          fi
           PY=python3
           command -v python3 >/dev/null 2>&1 || PY=python
           "$PY" - <<'PYEOF'
-          import pathlib, sys
+          import os, pathlib, sys
 
+          rv = os.environ["RENDEZVOUS_HOST"]
+          key = os.environ["RS_PUB_KEY"]
           p = pathlib.Path("libs/hbb_common/src/config.rs")
           s = p.read_text(encoding="utf-8")
           old_rv = 'pub const RENDEZVOUS_SERVERS: &[&str] = &["rs-ny.rustdesk.com"];'
-          new_rv = 'pub const RENDEZVOUS_SERVERS: &[&str] = &["rd.hellobeam.cn"];'
+          new_rv = f'pub const RENDEZVOUS_SERVERS: &[&str] = &["{rv}"];'
           old_key = 'pub const RS_PUB_KEY: &str = "OeVuKk5nlHiXp+APNn0Y3pC1Iwpwn44JGqrQCsWqmBw=";'
-          new_key = 'pub const RS_PUB_KEY: &str = "yxIvLXc7YBvYc+kA+cW81p7PflQ+VdzmtCrylhz0wpY=";'
+          new_key = f'pub const RS_PUB_KEY: &str = "{key}";'
           if old_rv not in s:
               sys.exit("inject: RENDEZVOUS_SERVERS constant not found in config.rs")
           if old_key not in s:
@@ -204,7 +213,8 @@ jobs:
           p.write_text(s, encoding="utf-8")
           print("injected private rendezvous + key")
           PYEOF
-          grep -n "pub const RENDEZVOUS_SERVERS\|pub const RS_PUB_KEY" libs/hbb_common/src/config.rs
+          grep -c "pub const RENDEZVOUS_SERVERS" libs/hbb_common/src/config.rs
+          grep -c "pub const RS_PUB_KEY" libs/hbb_common/src/config.rs
 
       - name: Restore bridge files
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
@@ -648,7 +658,7 @@ jobs:
             }
           - {
               target: aarch64-apple-darwin,
-              os: macos-26,
+              os: macos-latest,
               # extra-build-args: "--disable-flutter-texture-render", # disable this for mac, because we see a lot of users reporting flickering both on arm and x64, and we can not confirm if texture rendering has better performance if htere is no vram, https://github.com/rustdesk/rustdesk/issues/6296
               extra-build-args: "--screencapturekit",
               extra-cargo-features: ",screencapturekit",
@@ -674,19 +684,28 @@ jobs:
 
       - name: Inject private rendezvous server
         shell: bash
+        env:
+          RENDEZVOUS_HOST: ${{ secrets.RENDEZVOUS_HOST }}
+          RS_PUB_KEY: ${{ secrets.RS_PUB_KEY }}
         run: |
           set -euo pipefail
+          if [ -z "${RENDEZVOUS_HOST}" ] || [ -z "${RS_PUB_KEY}" ]; then
+            echo "::error::missing repo secrets RENDEZVOUS_HOST / RS_PUB_KEY"
+            exit 1
+          fi
           PY=python3
           command -v python3 >/dev/null 2>&1 || PY=python
           "$PY" - <<'PYEOF'
-          import pathlib, sys
+          import os, pathlib, sys
 
+          rv = os.environ["RENDEZVOUS_HOST"]
+          key = os.environ["RS_PUB_KEY"]
           p = pathlib.Path("libs/hbb_common/src/config.rs")
           s = p.read_text(encoding="utf-8")
           old_rv = 'pub const RENDEZVOUS_SERVERS: &[&str] = &["rs-ny.rustdesk.com"];'
-          new_rv = 'pub const RENDEZVOUS_SERVERS: &[&str] = &["rd.hellobeam.cn"];'
+          new_rv = f'pub const RENDEZVOUS_SERVERS: &[&str] = &["{rv}"];'
           old_key = 'pub const RS_PUB_KEY: &str = "OeVuKk5nlHiXp+APNn0Y3pC1Iwpwn44JGqrQCsWqmBw=";'
-          new_key = 'pub const RS_PUB_KEY: &str = "yxIvLXc7YBvYc+kA+cW81p7PflQ+VdzmtCrylhz0wpY=";'
+          new_key = f'pub const RS_PUB_KEY: &str = "{key}";'
           if old_rv not in s:
               sys.exit("inject: RENDEZVOUS_SERVERS constant not found in config.rs")
           if old_key not in s:
@@ -695,7 +714,8 @@ jobs:
           p.write_text(s, encoding="utf-8")
           print("injected private rendezvous + key")
           PYEOF
-          grep -n "pub const RENDEZVOUS_SERVERS\|pub const RS_PUB_KEY" libs/hbb_common/src/config.rs
+          grep -c "pub const RENDEZVOUS_SERVERS" libs/hbb_common/src/config.rs
+          grep -c "pub const RS_PUB_KEY" libs/hbb_common/src/config.rs
 
       - name: Import the codesign cert
         if: false # private build: step disabled
@@ -1023,19 +1043,28 @@ jobs:
 
       - name: Inject private rendezvous server
         shell: bash
+        env:
+          RENDEZVOUS_HOST: ${{ secrets.RENDEZVOUS_HOST }}
+          RS_PUB_KEY: ${{ secrets.RS_PUB_KEY }}
         run: |
           set -euo pipefail
+          if [ -z "${RENDEZVOUS_HOST}" ] || [ -z "${RS_PUB_KEY}" ]; then
+            echo "::error::missing repo secrets RENDEZVOUS_HOST / RS_PUB_KEY"
+            exit 1
+          fi
           PY=python3
           command -v python3 >/dev/null 2>&1 || PY=python
           "$PY" - <<'PYEOF'
-          import pathlib, sys
+          import os, pathlib, sys
 
+          rv = os.environ["RENDEZVOUS_HOST"]
+          key = os.environ["RS_PUB_KEY"]
           p = pathlib.Path("libs/hbb_common/src/config.rs")
           s = p.read_text(encoding="utf-8")
           old_rv = 'pub const RENDEZVOUS_SERVERS: &[&str] = &["rs-ny.rustdesk.com"];'
-          new_rv = 'pub const RENDEZVOUS_SERVERS: &[&str] = &["rd.hellobeam.cn"];'
+          new_rv = f'pub const RENDEZVOUS_SERVERS: &[&str] = &["{rv}"];'
           old_key = 'pub const RS_PUB_KEY: &str = "OeVuKk5nlHiXp+APNn0Y3pC1Iwpwn44JGqrQCsWqmBw=";'
-          new_key = 'pub const RS_PUB_KEY: &str = "yxIvLXc7YBvYc+kA+cW81p7PflQ+VdzmtCrylhz0wpY=";'
+          new_key = f'pub const RS_PUB_KEY: &str = "{key}";'
           if old_rv not in s:
               sys.exit("inject: RENDEZVOUS_SERVERS constant not found in config.rs")
           if old_key not in s:
@@ -1044,7 +1073,8 @@ jobs:
           p.write_text(s, encoding="utf-8")
           print("injected private rendezvous + key")
           PYEOF
-          grep -n "pub const RENDEZVOUS_SERVERS\|pub const RS_PUB_KEY" libs/hbb_common/src/config.rs
+          grep -c "pub const RENDEZVOUS_SERVERS" libs/hbb_common/src/config.rs
+          grep -c "pub const RS_PUB_KEY" libs/hbb_common/src/config.rs
 
       - name: Set Swap Space
         uses: pierotofy/set-swap-space@49819abfb41bd9b44fb781159c033dba90353a7c # v1.0
